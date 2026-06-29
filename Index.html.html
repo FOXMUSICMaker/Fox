@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fox Music Machine - Ultimate Studio Desk</title>
+    <style>
+        :root {
+            --bg: #030306;
+            --panel: #080814;
+            --border: #161633;
+            --fox: #ff6600;
+            --neon: #00ffcc;
+            --sub-bass: #ff0055;
+            --text: #ffffff;
+            --muted: #3a3a60;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace; }
+        body { background: var(--bg); color: var(--text); padding: 4px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; user-select: none; overflow: hidden; }
+
+        header { width: 100%; max-width: 1200px; display: flex; justify-content: space-between; align-items: center; background: var(--panel); padding: 5px 10px; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 4px; gap: 8px; }
+        .branding { display: flex; align-items: center; gap: 8px; }
+        .fox-ascii { font-size: 0.45rem; line-height: 1.0; color: var(--fox); font-weight: bold; white-space: pre; }
+        .title h1 { font-size: 0.85rem; font-weight: 900; color: var(--fox); text-transform: uppercase; letter-spacing: 0.5px; }
+        .title p { font-size: 0.5rem; color: var(--muted); text-transform: uppercase; }
+        
+        .global-ops { display: flex; gap: 4px; }
+        .btn { background: #0c0c1f; color: #fff; border: 1px solid var(--border); padding: 4px 8px; border-radius: 3px; cursor: pointer; font-weight: bold; font-size: 0.55rem; text-transform: uppercase; transition: all 0.1s; white-space: nowrap; }
+        .btn.active { background: var(--fox); color: #000; border-color: var(--fox); }
+        .btn.rec-active { background: var(--sub-bass); border-color: var(--sub-bass); animation: flash 1s infinite alternate; }
+        @keyframes flash { from { opacity: 1; } to { opacity: 0.4; } }
+
+        .layout-grid { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: 4px; }
+        .card { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.55rem; font-weight: bold; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 2px; }
+
+        /* PARAMETERS CONTROLLER PANEL */
+        .macro-sliders { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+        @media (max-width: 768px) { .macro-sliders { grid-template-columns: repeat(3, 1fr); } }
+        .knob-row { display: flex; flex-direction: column; gap: 1px; }
+        .knob-meta { font-size: 0.45rem; display: flex; justify-content: space-between; font-weight: bold; }
+        .knob-meta span:last-child { color: var(--neon); }
+        input[type=range] { width: 100%; background: #0f0f26; height: 3px; border-radius: 1px; outline: none; appearance: none; -webkit-appearance: none; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; border-radius: 50%; background: var(--fox); cursor: pointer; }
+
+        /* THEREMIN PERFORMANCE SURFACE */
+        #padContainer { width: 100%; height: 22vh; min-height: 120px; background: #010103; border-radius: 3px; border: 1px solid var(--border); position: relative; overflow: hidden; }
+        canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+
+        /* 16 BUTTON MACRO PAD ARRAY */
+        .fx-matrix { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+        @media (max-width: 768px) { .fx-matrix { grid-template-columns: repeat(8, 1fr); } }
+        .fx-pad { background: #070714; border: 1px solid var(--border); border-radius: 2px; padding: 5px 1px; text-align: center; cursor: pointer; transition: background 0.05s; }
+        .fx-pad:active { background: var(--sub-bass); }
+        .fx-pad .title { font-size: 0.4rem; font-weight: bold; color: #fff; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* 8 CHANNEL DRUM MACHINE ARRANGEMENT DESK */
+        .sequencer-rack { display: flex; flex-direction: column; gap: 2px; max-height: 22vh; overflow-y: auto; padding-right: 2px; }
+        .seq-row { display: flex; align-items: center; background: #050512; border-radius: 3px; padding: 2px 4px; gap: 5px; }
+        .track-info { width: 80px; display: flex; flex-direction: column; flex-shrink: 0; }
+        .track-info strong { font-size: 0.45rem; color: #fff; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .track-info span { font-size: 0.38rem; color: var(--muted); }
+        
+        .timeline-scroll { flex-grow: 1; display: flex; gap: 2px; overflow-x: auto; padding-bottom: 1px; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+        .step-cell { min-width: 14px; height: 14px; background: #010104; border: 1px solid var(--border); border-radius: 2px; cursor: pointer; flex-shrink: 0; }
+        .step-cell.active { background: var(--muted); }
+        .step-cell.playhead { border-color: #fff; box-shadow: inset 0 0 2px #fff; }
+        .step-cell.triggered { background: var(--fox); border-color: var(--fox); box-shadow: 0 0 3px var(--fox); }
+
+        .timeline-ops { display: flex; justify-content: space-between; align-items: center; margin-top: 1px; }
+        .timeline-ops .btn { padding: 2px 6px; font-size: 0.5rem; }
+
+        /* MASTER WAVE EXPORT PANEL BLOCK */
+        .drawer { background: #030308; border: 1px dashed var(--neon); border-radius: 4px; padding: 4px 8px; display: none; justify-content: space-between; align-items: center; gap: 8px; margin-top: 3px; width: 100%; max-width: 1200px; }
+        .drawer.open { display: flex; }
+        .drawer p { font-size: 0.5rem; color: var(--neon); font-weight: bold; text-transform: uppercase; }
+        audio { filter: invert(1); height: 22px; max-width: 200px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="branding">
+            <div class="fox-ascii"> /\_/\
+( o.o )
+ > ^ <</div>
+            <div class="title">
+                <h1>Fox Ultimate Workstation</h1>
+                <p>Hot-Wired Live Synthetic Desk Architecture</p>
+            </div>
+        </div>
+        <div class="global-ops">
+            <button class="btn" id="seqToggle">⟳ RUN BEAT</button>
+            <button class="btn" id="recToggle" style="color: var(--sub-bass);">● REC LIVE BOUNCE</button>
+        </div>
+    </header>
+
+    <div class="layout-grid">
+        
+        <div class="card">
+            <div class="macro-sliders">
+                <div class="knob-row">
+                    <div class="knob-meta"><span>Synth Patch</span><span id="txtInst">Fat Square</span></div>
+                    <input type="range" id="selInst" min="0" max="3" value="0">
+                </div>
+                <div class="knob-row">
+                    <div class="knob-meta"><span>Scale Profile</span><span id="txtScale">Pent Minor</span></div>
+                    <input type="range" id="selScale" min="0" max="3" value="0">
+                </div>
+                <div class="knob-row">
+                    <div class="knob-meta"><span>BPM Tempo</span><span id="txtBPM">125 BPM</span></div>
+                    <input type="range" id="selBPM" min="60" max="220" value="125">
+                </div>
+                <div class="knob-row">
+                    <div class="knob-meta"><span>Transpose</span><span id="txtPitch">0 Semi</span></div>
+                    <input type="range" id="selPitch" min="-12" max="12" value="0">
+                </div>
+                <div class="knob-row">
+                    <div class="knob-meta"><span>Filter LFO</span><span id="txtLFO">4.0 Hz</span></div>
+                    <input type="range" id="selLFO" min="0" max="20" value="4">
+                </div>
+                <div class="knob-row">
+                    <div class="knob-meta"><span>Echo Delay</span><span id="txtDelay">30% Mix</span></div>
+                    <input type="range" id="selDelay" min="0" max="90" value="30">
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="padding: 2px;">
+            <div id="padContainer">
+                <canvas id="surfaceCanvas"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="fx-matrix" id="fxGrid"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span>8-Track Drum Beat Machine Console</span>
+                <span id="barDisplay" style="color: var(--fox);">Grid Length: 16 Steps (1 Bar)</span>
+            </div>
+            <div class="sequencer-rack" id="trackMatrix"></div>
+            <div class="timeline-ops">
+                <div>
+                    <button class="btn" id="addBarBtn" style="border-color: var(--neon); color: var(--neon);">+ APPEND 1 BAR (16 STEPS)</button>
+                    <button class="btn" id="clearStepsBtn">CLEAR CELLS</button>
+                </div>
+                <div style="font-size: 0.5rem; color: var(--muted);" id="timelineStats">Total Quantized Bars: 1.0</div>
+            </div>
+        </div>
+
+        <div class="drawer" id="exportDrawer">
+            <p>16-Bit Stereo Master WAV Ready</p>
+            <audio id="audioPlayback" controls></audio>
+            <a href="#" class="btn" id="btnDownload" style="background: var(--neon); color: #000; padding: 4px 6px;">SAVE MASTER .WAV</a>
+        </div>
+
+    </div>
+
+    <script>
+        let audioCtx = null, masterBusDestination = null, rawRecordingProcessor = null;
+        let isPlaying = false, isRecording = false, seqClock = null;
+        let currentStep = 0, totalSteps = 16;
+
+        let leftBuffer = [], rightBuffer = [], recordingLength = 0;
+
+        const scales = [
+            [110.00, 123.47, 130.81, 146.83, 164.81, 196.00, 220.00, 246.94, 261.63, 293.66, 329.63, 392.00, 440.00], 
+            [110.00, 123.47, 138.59, 146.83, 164.81, 185.00, 220.00, 246.94, 277.18, 293.66, 329.63, 369.99, 440.00], 
+            [110.00, 116.54, 130.81, 138.59, 155.56, 174.61, 196.00, 207.65, 233.08, 261.63, 277.18, 311.13, 349.23], 
+            [110.00, 116.54, 123.47, 130.81, 138.59, 146.83, 155.56, 164.81, 174.61, 185.00, 196.00, 207.65, 220.00]  
+        ];
+        const scaleNames = ["Pent Minor", "Concert Maj", "Phrygian Hvy", "Pure Chrom"];
+        const instrumentNames = ["Fat Square", "Pure Sine", "Sawtooth", "Metallic FM"];
+        const drumNames = ["Sub Kick", "Vintage Rim", "Closed Hat", "Acoustic Snare", "Low Tom", "Ride Cymbal", "Shaker", "Cowbell Accent"];
+
+        const activeVoicesMap = {};
+        let seqMatrix = Array(8).fill(null).map(() => Array(16).fill(false));
+        let delayNode, delayGain;
+
+        // Hot Wired Background Audio Bus Allocation Engine
+        function establishContextCore() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            masterBusDestination = audioCtx.createGain();
+            masterBusDestination.connect(audioCtx.destination);
+
+            rawRecordingProcessor = audioCtx.createScriptProcessor(2048, 2, 2);
+            rawRecordingProcessor.onaudioprocess = (e) => {
+                if (!isRecording) return;
+                let left = e.inputBuffer.getChannelData(0);
+                let right = e.inputBuffer.getChannelData(1);
+                leftBuffer.push(new Float32Array(left));
+                rightBuffer.push(new Float32Array(right));
+                recordingLength += left.length;
+                
+                e.outputBuffer.getChannelData(0).set(left);
+                e.outputBuffer.getChannelData(1).set(right);
+            };
+            masterBusDestination.connect(rawRecordingProcessor);
+            rawRecordingProcessor.connect(audioCtx.destination);
+
+            delayNode = audioCtx.createDelay(1.0);
+            delayGain = audioCtx.createGain();
+            
+            delayNode.delayTime.setValueAtTime(0.30, audioCtx.currentTime);
+            delayGain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+
+            delayNode.connect(delayGain);
+            delayGain.connect(delayNode);
+            delayGain.connect(masterBusDestination);
+        }
+
+        function wakeAudioSystem() {
+            establishContextCore();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // Build 16 Macro Performance Audio Trigger Grid Buttons
+        const fxGrid = document.getElementById('fxGrid');
+        const fxTemplates = ["808 Drop", "Sub Boom", "Laser Chirp", "Metal Hit", "White Wash", "Data Burst", "Whistle", "Static Pop", "Rise Up", "Dive Down", "Chime Ring", "Alarm Mod", "Vocal Form", "Phase Hum", "Tick Mod", "Long Ring"];
+        fxTemplates.forEach((name, idx) => {
+            const pad = document.createElement('div');
+            pad.className = 'fx-pad';
+            pad.innerHTML = `<div class="title">${name}</div>`;
+            const fire = (e) => { e.preventDefault(); wakeAudioSystem(); launchFXNode(idx); };
+            pad.addEventListener('mousedown', fire);
+            pad.addEventListener('touchstart', fire, {passive:false});
+            fxGrid.appendChild(pad);
+        });
+
+        // 8 Track Studio Drum Arrangement Console Constructor
+        const trackMatrix = document.getElementById('trackMatrix');
+        function buildSequencerGridUI() {
+            trackMatrix.innerHTML = '';
+            drumNames.forEach((drum, trackIdx) => {
+                const row = document.createElement('div');
+                row.className = 'seq-row';
+                
+                const info = document.createElement('div');
+                info.className = 'track-info';
+                info.innerHTML = `<strong>${drum}</strong><span>Track 0${trackIdx+1}</span>`;
+                row.appendChild(info);
+
+                const scroll = document.createElement('div');
+                scroll.className = 'timeline-scroll';
+
+                for (let stepIdx = 0; stepIdx < totalSteps; stepIdx++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'step-cell';
+                    if (seqMatrix[trackIdx][stepIdx]) cell.classList.add('active');
+                    
+                    const cellPress = (e) => {
+                        e.preventDefault();
+                        wakeAudioSystem();
+                        seqMatrix[trackIdx][stepIdx] = !seqMatrix[trackIdx][stepIdx];
+                        cell.classList.toggle('active');
+                    };
+                    cell.addEventListener('mousedown', cellPress);
+                    cell.addEventListener('touchstart', cellPress, {passive:false});
+                    scroll.appendChild(cell);
+                }
+                row.appendChild(scroll);
+                trackMatrix.appendChild(row);
+            });
+            document.getElementById('timelineStats').innerText = `Total Quantized Bars: ${(totalSteps / 16).toFixed(1)}`;
+        }
+        buildSequencerGridUI();
+
+        // Quantized Loop Appender Console Engine Routines
+        document.getElementById('addBarBtn').addEventListener('click', () => {
+            wakeAudioSystem();
+            totalSteps += 16;
+            for(let t=0; t<8; t++) {
+                while(seqMatrix[t].length < totalSteps) seqMatrix[t].push(false);
+            }
+            document.getElementById('barDisplay').innerText = `Grid Length: ${totalSteps} Steps (${totalSteps/16} Bars)`;
+            buildSequencerGridUI();
+        });
+
+        document.getElementById('clearStepsBtn').addEventListener('click', () => {
+            wakeAudioSystem();
+            seqMatrix = Array(8).fill(null).map(() => Array(totalSteps).fill(false));
+            buildSequencerGridUI();
+        });
+
+        // Direct Touch Pad Multi-Touch Interlocking Computations
+        const canvas = document.getElementById('surfaceCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function fixCanvasResolution() {
+            const container = document.getElementById('padContainer');
+            if(!container || container.clientWidth === 0) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            drawThereminRadarInterface();
+        }
+        window.addEventListener('resize', fixCanvasResolution);
+        setTimeout(fixCanvasResolution, 100);
+
+        function playPolyVoice(pitch, modulationY) {
+            if (!masterBusDestination) return null;
+            let voiceNode = { oscs: [], amp: audioCtx.createGain(), lfo: audioCtx.createOscillator(), lfoGain: audioCtx.createGain() };
+            voiceNode.amp.connect(masterBusDestination);
+            if (delayNode) voiceNode.amp.connect(delayNode);
+
+            const selection = parseInt(document.getElementById('selInst').value);
+            let voicesCount = (selection === 0 || selection === 2) ? 3 : 1; 
+
+            for(let i=0; i < voicesCount; i++) {
+                let osc = audioCtx.createOscillator();
+                let detuneOffset = (i === 1) ? 5.0 : (i === 2) ? -5.0 : 0;
+                
+                if (selection === 0) osc.type = 'square';
+                else if (selection === 1) osc.type = 'sine';
+                else if (selection === 2) osc.type = 'sawtooth';
+                else osc.type = 'triangle';
+
+                osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+                osc.detune.setValueAtTime(detuneOffset, audioCtx.currentTime);
+                
+                osc.connect(voiceNode.amp);
+                voiceNode.oscs.push(osc);
+            }
+
+            let lfoSpeed = parseFloat(document.getElementById('selLFO').value);
+            voiceNode.lfo.frequency.setValueAtTime(lfoSpeed, audioCtx.currentTime);
+            voiceNode.lfoGain.gain.setValueAtTime(pitch * 0.12 * modulationY, audioCtx.currentTime);
+            
+            voiceNode.lfo.connect(voiceNode.lfoGain);
+            voiceNode.oscs.forEach(osc => voiceNode.lfoGain.connect(osc.frequency));
+            voiceNode.amp.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            
+            voiceNode.lfo.start();
+            voiceNode.oscs.forEach(osc => osc.start());
+            return voiceNode;
+        }
+
+        function mutatePolyVoice(voice, pitch, modulationY) {
+            if (!voice || !voice.oscs) return;
+            voice.oscs.forEach((osc) => { osc.frequency.setValueAtTime(pitch, audioCtx.currentTime); });
+            let lfoSpeed = parseFloat(document.getElementById('selLFO').value);
+            voice.lfo.frequency.setValueAtTime(lfoSpeed, audioCtx.currentTime);
+            voice.lfoGain.gain.setValueAtTime(pitch * 0.12 * modulationY, audioCtx.currentTime);
+        }
+
+        function killPolyVoice(voice) {
+            if (!voice) return;
+            try {
+                voice.amp.gain.setValueAtTime(voice.amp.gain.value, audioCtx.currentTime);
+                voice.amp.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+                setTimeout(() => {
+                    try {
+                        voice.oscs.forEach(o => o.stop());
+                        voice.lfo.stop();
+                    } catch(err){}
+                }, 100);
+            } catch(e){}
+        }
+
+        function parseRawInputs(inputArray) {
+            wakeAudioSystem();
+            if (!masterBusDestination) return;
+            const rect = canvas.getBoundingClientRect();
+            const activeIds = {};
+
+            if (delayGain) {
+                let echoMix = parseFloat(document.getElementById('selDelay').value) / 100;
+                delayGain.gain.setValueAtTime(echoMix, audioCtx.currentTime);
+            }
+
+            inputArray.forEach(input => {
+                let x = Math.max(0, Math.min(input.clientX - rect.left, rect.width));
+                let y = Math.max(0, Math.min(input.clientY - rect.top, rect.height));
+                
+                const scaleIdx = parseInt(document.getElementById('selScale').value);
+                const targetedScale = scales[scaleIdx];
+                
+                let scalePercent = x / rect.width;
+                let noteSlot = Math.floor(scalePercent * targetedScale.length);
+                noteSlot = Math.max(0, Math.min(noteSlot, targetedScale.length - 1));
+                
+                let semitoneShift = parseInt(document.getElementById('selPitch').value);
+                let baseFreq = targetedScale[noteSlot] * Math.pow(2, semitoneShift / 12);
+                let filterY = (y / rect.height);
+
+                activeIds[input.id] = { x: x, y: y };
+
+                if (!activeVoicesMap[input.id]) {
+                    let voice = playPolyVoice(baseFreq, filterY);
+                    if (voice) activeVoicesMap[input.id] = { voice: voice, x: x, y: y };
+                } else {
+                    mutatePolyVoice(activeVoicesMap[input.id].voice, baseFreq, filterY);
+                    activeVoicesMap[input.id].x = x;
+                    activeVoicesMap[input.id].y = y;
+                }
+            });
+
+            for (let trackingKey in activeVoicesMap) {
+                if (!activeIds[trackingKey]) {
+                    killPolyVoice(activeVoicesMap[trackingKey].voice);
+                    delete activeVoicesMap[trackingKey];
+                }
+            }
+            drawThereminRadarInterface();
+        }
+
+        function drawThereminRadarInterface() {
+            ctx.fillStyle = '#010103';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.strokeStyle = 'rgba(255,255,255,0.015)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += canvas.width / 13) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+
+            for (let key in activeVoicesMap) {
+                let finger = activeVoicesMap[key];
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 102, 0, 0.12)';
+                ctx.strokeStyle = 'var(--fox)';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'var(--fox)';
+                ctx.beginPath(); ctx.arc(finger.x, finger.y, 20, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(finger.x, finger.y, 3, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            let data = [];
+            for(let i=0; i<e.touches.length; i++) {
+                data.push({ id: e.touches[i].identifier, clientX: e.touches[i].clientX, clientY: e.touches[i].clientY });
+            }
+            parseRawInputs(data);
+        }, {passive: false});
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            let data = [];
+            for(let i=0; i<e.touches.length; i++) {
+                data.push({ id: e.touches[i].identifier, clientX: e.touches[i].clientX, clientY: e.touches[i].clientY });
+            }
+            parseRawInputs(data);
+        }, {passive: false});
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            let data = [];
+            for(let i=0; i<e.touches.length; i++) {
+                data.push({ id: e.touches[i].identifier, clientX: e.touches[i].clientX, clientY: e.touches[i].clientY });
+            }
+            parseRawInputs(data);
+        }, {passive: false});
+
+        canvas.addEventListener('mousedown', (e) => { parseRawInputs([{ id: "desktop_mouse", clientX: e.clientX, clientY: e.clientY }]); });
+        canvas.addEventListener('mousemove', (e) => { if (e.buttons === 1) parseRawInputs([{ id: "desktop_mouse", clientX: e.clientX, clientY: e.clientY }]); });
+        window.addEventListener('mouseup', () => { parseRawInputs([]); });
+
+        // FX Sample Dispatch Routines
+        function launchFXNode(type) {
+            if(!masterBusDestination) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(masterBusDestination);
+            let now = audioCtx.currentTime;
+            
+            if(type === 0 || type === 1) { 
+                osc.frequency.setValueAtTime(type === 0 ? 80 : 40, now);
+                osc.frequency.exponentialRampToValueAtTime(26, now + 0.7);
+                gain.gain.setValueAtTime(0.75, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+            } else if (type === 4) { 
+                let bufferSize = audioCtx.sampleRate * 0.7, buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate), data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+                let noise = audioCtx.createBufferSource(); noise.buffer = buffer;
+                let filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(400, now); filter.frequency.linearRampToValueAtTime(1800, now + 0.4);
+                noise.connect(filter); filter.connect(gain); gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                noise.start(); return;
+            } else { 
+                osc.type = type % 2 === 0 ? 'sawtooth' : 'triangle';
+                osc.frequency.setValueAtTime(140 + (type * 45), now);
+                osc.frequency.linearRampToValueAtTime(35, now + 0.18);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            }
+            osc.start(); osc.stop(now + 0.75);
+        }
+
+        // Clock Engine Loop Logic Blocks
+        function runSequenceTick() {
+            if(!isPlaying) return;
+            clearInterval(seqClock);
+            let bpm = parseInt(document.getElementById('selBPM').value);
+            let ms = (60000 / bpm) / 4;
+
+            seqClock = setInterval(() => {
+                for (let t = 0; t < 8; t++) {
+                    const rowObj = trackMatrix.children[t].querySelector('.timeline-scroll');
+                    const cell = rowObj ? rowObj.children[currentStep] : null;
+                    if(cell) {
+                        cell.classList.add('playhead');
+                        setTimeout(() => cell.classList.remove('playhead'), ms * 0.8);
+
+                        if(seqMatrix[t][currentStep]) {
+                            fireDrumVoice(t);
+                            cell.classList.add('triggered');
+                            setTimeout(() => cell.classList.remove('triggered'), 50);
+                        }
+                    }
+                }
+                currentStep = (currentStep + 1) % totalSteps;
+            }, ms);
+        }
+
+        function fireDrumVoice(t) {
+            if (!masterBusDestination) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(masterBusDestination);
+            let now = audioCtx.currentTime;
+
+            switch(t) {
+                case 0:
+                    osc.frequency.setValueAtTime(125, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.09); gain.gain.setValueAtTime(0.8, now);
+                    break;
+                case 1:
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(550, now); gain.gain.setValueAtTime(0.25, now);
+                    break;
+                case 2:
+                    osc.type = 'square'; osc.frequency.setValueAtTime(1900, now); gain.gain.setValueAtTime(0.04, now);
+                    break;
+                case 3:
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(240, now); gain.gain.setValueAtTime(0.25, now);
+                    break;
+                case 4:
+                    osc.frequency.setValueAtTime(170, now); osc.frequency.exponentialRampToValueAtTime(75, now + 0.12); gain.gain.setValueAtTime(0.45, now);
+                    break;
+                case 5:
+                    osc.type = 'square'; osc.frequency.setValueAtTime(2400, now); gain.gain.setValueAtTime(0.03, now);
+                    break;
+                case 6:
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(3200, now); gain.gain.setValueAtTime(0.03, now);
+                    break;
+                case 7:
+                    osc.type = 'square'; osc.frequency.setValueAtTime(820, now); gain.gain.setValueAtTime(0.18, now);
+                    break;
+            }
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.start(); osc.stop(now + 0.13);
+        }
+
+        const selInst = document.getElementById('selInst');
+        const selScale = document.getElementById('selScale');
+        const selBPM = document.getElementById('selBPM');
+        const selPitch = document.getElementById('selPitch');
+        const selLFO = document.getElementById('selLFO');
+
+        function updateSystemLabels() {
+            document.getElementById('txtInst').innerText = instrumentNames[selInst.value];
+            document.getElementById('txtScale').innerText = scaleNames[selScale.value];
+            document.getElementById('txtBPM').innerText = `${selBPM.value} BPM`;
+            document.getElementById('txtPitch').innerText = `${selPitch.value > 0 ? '+'+selPitch.value : selPitch.value} Semi`;
+            document.getElementById('txtLFO').innerText = `${parseFloat(selLFO.value).toFixed(1)} Hz`;
+            if(isPlaying) runSequenceTick();
+        }
+        [selInst, selScale, selBPM, selPitch, selLFO, document.getElementById('selDelay')].forEach(s => s.addEventListener('input', updateSystemLabels));
+
+        const seqToggle = document.getElementById('seqToggle');
+        seqToggle.addEventListener('click', () => {
+            wakeAudioSystem();
+            if(!isPlaying) {
+                isPlaying = true; seqToggle.innerText = "■ HALT"; seqToggle.classList.add('active'); currentStep = 0; runSequenceTick();
+            } else {
+                isPlaying = false; seqToggle.innerText = "⟳ RUN BEAT"; seqToggle.classList.remove('active'); clearInterval(seqClock);
+            }
+        });
+
+        // Stereo 16-Bit Array Formatter
+        function compileBuffersToWavBlob(leftInput, rightInput, totalLength, sampleRate) {
+            let resultLeft = new Float32Array(totalLength), resultRight = new Float32Array(totalLength);
+            let offset = 0;
+            for (let i = 0; i < leftInput.length; i++) {
+                resultLeft.set(leftInput[i], offset); resultRight.set(rightInput[i], offset); offset += leftInput[i].length;
+            }
+
+            let buffer = new ArrayBuffer(44 + totalLength * 4);
+            let view = new DataView(buffer);
+            const writeString = (view, offset, string) => { for (let i = 0; i < string.length; i++) { view.setUint8(offset + i, string.charCodeAt(i)); } };
+
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + totalLength * 4, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 2, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 4, true);
+            view.setUint16(32, 4, true);
+            view.setUint16(34, 16, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, totalLength * 4, true);
+
+            let index = 44;
+            for (let i = 0; i < totalLength; i++) {
+                let sL = Math.max(-1, Math.min(1, resultLeft[i])), sR = Math.max(-1, Math.min(1, resultRight[i]));
+                view.setInt16(index, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true); index += 2;
+                view.setInt16(index, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true); index += 2;
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        const recToggle = document.getElementById('recToggle');
+        const exportDrawer = document.getElementById('exportDrawer');
+        const audioPlayback = document.getElementById('audioPlayback');
+        const btnDownload = document.getElementById('btnDownload');
+
+        recToggle.addEventListener('click', () => {
+            wakeAudioSystem();
+            if(!isRecording && masterBusDestination) {
+                leftBuffer = []; rightBuffer = []; recordingLength = 0;
+                isRecording = true;
+                recToggle.innerText = "■ STOP";
+                recToggle.classList.add('rec-active');
+            } else if (isRecording) {
+                isRecording = false;
+                recToggle.innerText = "● REC LIVE BOUNCE";
+                recToggle.classList.remove('rec-active');
+
+                if (recordingLength > 0) {
+                    const wavBlob = compileBuffersToWavBlob(leftBuffer, rightBuffer, recordingLength, audioCtx.sampleRate);
+                    const url = URL.createObjectURL(wavBlob);
+                    
+                    audioPlayback.src = url;
+                    audioPlayback.load();
+                    
+                    btnDownload.href = url;
+                    btnDownload.download = `fox_studio_export_${Date.now()}.wav`;
+                    exportDrawer.classList.add('open');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
